@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arsip Santri - Amtsilati & Pasca</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { --teal-main: #0f766e; --teal-dark: #115e59; }
+    body { background: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .pill-active { background: #0f766e; color: #fff; }
+    .card { background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05); }
+    .hide { display: none !important; }
+  </style>
+</head>
+<body class="text-slate-800 pb-20">
+
+  <!-- HEADER HIJAU TOSKA (GAYA REFERENSI VIDEO) -->
+  <header class="bg-teal-700 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <button id="btnBack" onclick="goHome()" class="hide p-2 rounded-xl bg-white/15 hover:bg-white/25">←</button>
+        <div>
+          <h1 id="headerTitle" class="font-bold text-base leading-tight">Arsip Santri</h1>
+          <p id="headerSub" class="text-[11px] text-teal-100">Departemen Pendidikan • Mode Tamu</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="periodeBadge" class="hidden sm:inline-block text-[11px] bg-white/15 px-2.5 py-1 rounded-full"></span>
+        <button id="btnAdminToggle" onclick="openPinModal()" class="text-xs font-semibold bg-white text-teal-800 px-3 py-1.5 rounded-full shadow">
+          Login Admin
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- NAVIGASI TAB UTAMA -->
+    <div id="mainTabs" class="flex gap-2 overflow-x-auto pb-1">
+      <button onclick="switchTab('santri')" data-tab="santri" class="tab-btn pill-active whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold bg-white shadow-sm">Data Santri</button>
+      <button onclick="switchTab('ranking')" data-tab="ranking" class="tab-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold bg-white shadow-sm">Ranking & Alfa</button>
+      <button onclick="switchTab('info')" data-tab="info" class="tab-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold bg-white shadow-sm">Informasi Umum</button>
+      <button onclick="switchTab('jadwal')" data-tab="jadwal" class="tab-btn whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold bg-white shadow-sm">Jadwal Umum</button>
+      <button onclick="switchTab('privat')" data-tab="privat" class="tab-btn admin-only hide whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 shadow-sm">🔒 Jadwal Privat</button>
+    </div>
+
+    <!-- ALERT LOADING / KONEKSI -->
+    <div id="loadingBar" class="card p-4 text-center text-sm text-slate-500">Memuat data dari Google Sheets...</div>
+
+    <!-- TAB: DATA SANTRI -->
+    <section id="tab-santri" class="space-y-3 hide">
+      <div class="card p-3 flex flex-wrap gap-2 items-center justify-between">
+        <div class="flex gap-1.5">
+          <button onclick="setFilterJenjang('ALL')" data-jf="ALL" class="jf-btn pill-active text-xs px-3 py-1.5 rounded-full bg-slate-100 font-medium">Semua</button>
+          <button onclick="setFilterJenjang('AMTSILATI')" data-jf="AMTSILATI" class="jf-btn text-xs px-3 py-1.5 rounded-full bg-slate-100 font-medium">Amtsilati</button>
+          <button onclick="setFilterJenjang('PASCA')" data-jf="PASCA" class="jf-btn text-xs px-3 py-1.5 rounded-full bg-slate-100 font-medium">Pasca</button>
+        </div>
+        <input id="searchInput" oninput="renderSantriList()" type="text" placeholder="Cari nama santri..." class="text-xs border rounded-xl px-3 py-1.5 w-full sm:w-52 outline-teal-600" />
+      </div>
+
+      <!-- TOOLBAR ADMIN -->
+      <div class="admin-only hide card p-3 flex flex-wrap items-center justify-between gap-2 bg-teal-50 border border-teal-200">
+        <div class="flex gap-2">
+          <button onclick="openAddSantriModal()" class="text-xs bg-teal-700 text-white px-3 py-1.5 rounded-xl font-semibold">+ Tambah Santri</button>
+          <button onclick="deleteSelectedSantri()" class="text-xs bg-rose-600 text-white px-3 py-1.5 rounded-xl font-semibold">Hapus Terpilih (<span id="selectedCount">0</span>)</button>
+        </div>
+        <button onclick="openConfigModal()" class="text-xs bg-white border border-teal-300 text-teal-800 px-3 py-1.5 rounded-xl font-medium">⚙ Periode Aktif</button>
+      </div>
+
+      <div id="santriList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- DETAIL PROFIL SANTRI (GAYA KARTU + 4 KOTAK RINGKASAN SEPERTI VIDEO) -->
+    <section id="view-detail" class="space-y-3 hide">
+      <div id="detailHeaderCard" class="card p-4 space-y-4"></div>
+
+      <!-- FILTER BULAN / PERIODE ALFA -->
+      <div class="card p-3 flex flex-wrap items-center gap-2 justify-between">
+        <span class="text-xs font-semibold text-slate-600">Filter Rekap Alfa:</span>
+        <div class="flex gap-2">
+          <input type="month" id="alfaMonthFilter" onchange="renderDetailTabs()" class="text-xs border rounded-lg px-2 py-1" />
+          <select id="alfaPeriodeFilter" onchange="renderDetailTabs()" class="text-xs border rounded-lg px-2 py-1"></select>
+        </div>
+      </div>
+
+      <!-- TAB PIL DETAIL -->
+      <div class="flex gap-2 overflow-x-auto pb-1">
+        <button onclick="switchDetailTab('amtsilati')" data-dt="amtsilati" class="dt-btn pill-active whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white shadow-sm">Amtsilati (1–5)</button>
+        <button onclick="switchDetailTab('praktek')" data-dt="praktek" class="dt-btn whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white shadow-sm">Pra & Praktek</button>
+        <button onclick="switchDetailTab('pasca')" data-dt="pasca" class="dt-btn whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white shadow-sm">Pasca (8 Kelas)</button>
+        <button onclick="switchDetailTab('alfa')" data-dt="alfa" class="dt-btn whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white shadow-sm">Rekap Alfa</button>
+      </div>
+
+      <div id="detailContent" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB: RANKING & ALFA -->
+    <section id="tab-ranking" class="space-y-3 hide">
+      <div class="card p-3 flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold">Filter Periode Arsip:</span>
+        <select id="rankingPeriodeFilter" onchange="renderRanking()" class="text-xs border rounded-xl px-3 py-1.5"></select>
+      </div>
+      <div id="rankingContent" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB: INFO UMUM -->
+    <section id="tab-info" class="space-y-3 hide"></section>
+
+    <!-- TAB: JADWAL UMUM -->
+    <section id="tab-jadwal" class="space-y-3 hide"></section>
+
+    <!-- TAB: JADWAL PRIVAT (ADMIN ONLY) -->
+    <section id="tab-privat" class="space-y-3 hide"></section>
+
+  </main>
+
+  <!-- MODAL PIN ADMIN -->
+  <div id="pinModal" class="hide fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="card w-full max-w-xs p-5 space-y-3">
+      <h3 class="font-bold text-base">Masuk Mode Admin</h3>
+      <p class="text-xs text-slate-500">Masukkan PIN Admin (default: 123456) untuk mengedit nilai, naik kelas, dan mengakses Jadwal Privat.</p>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN Admin" class="w-full border rounded-xl px-3 py-2 text-center tracking-widest text-lg outline-teal-600" />
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeModal('pinModal')" class="text-xs px-3 py-2 rounded-xl bg-slate-100">Batal</button>
+        <button onclick="submitPin()" class="text-xs px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH SANTRI -->
+  <div id="santriModal" class="hide fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="card w-full max-w-sm p-5 space-y-3">
+      <h3 class="font-bold text-base">Tambah / Edit Santri</h3>
+      <input id="mNama" placeholder="Nama Lengkap" class="w-full border rounded-xl px-3 py-2 text-sm" />
+      <input id="mNIS" placeholder="NIS (opsional)" class="w-full border rounded-xl px-3 py-2 text-sm" />
+      <select id="mJenjang" class="w-full border rounded-xl px-3 py-2 text-sm">
+        <option value="AMTSILATI">AMTSILATI</option>
+        <option value="PASCA">PASCA</option>
+      </select>
+      <input id="mSubJenjang" value="Jilid 1" placeholder="Jilid 1 / THOHAROH" class="w-full border rounded-xl px-3 py-2 text-sm" />
+      <input id="mFoto" placeholder="URL Foto (opsional untuk ranking)" class="w-full border rounded-xl px-3 py-2 text-sm" />
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeModal('santriModal')" class="text-xs px-3 py-2 rounded-xl bg-slate-100">Batal</button>
+        <button onclick="submitAddSantri()" class="text-xs px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycby4extiLBot2jg8yYHGQCclAjWSS3x4q04x4913Bsw_4Q2A-paKzmXgaf9aamJZBQ7i/exec';
+
+    let STATE = {
+      data: null,
+      isAdmin: false,
+      pin: '',
+      tab: 'santri',
+      jenjangFilter: 'ALL',
+      selectedIds: new Set(),
+      activeSantriId: null,
+      detailTab: 'amtsilati',
+      privateData: null
+    };
+
+    const PASCA_CLASSES = ['THOHAROH','UBUDIYAH 1','UBUDIYAH 2','MUAMALAH 1','MUAMALAH 2','MUNAKAHAT','JINAYAT','TAFSIR'];
+    const PASCA_WITH_BACA = ['THOHAROH','UBUDIYAH 2','MUAMALAH 2','MUNAKAHAT','JINAYAT','TAFSIR'];
+
+    async function loadAll() {
+      document.getElementById('loadingBar').classList.remove('hide');
+      try {
+        const res = await fetch(`${API_URL}?action=getAll`);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Gagal memuat data');
+        STATE.data = json;
+        document.getElementById('periodeBadge').textContent = json.periodeAktif;
+        populatePeriodeSelects();
+        renderAll();
+      } catch (e) {
+        document.getElementById('loadingBar').textContent = 'Gagal koneksi API: ' + e.message;
+        return;
+      }
+      document.getElementById('loadingBar').classList.add('hide');
+      switchTab(STATE.tab);
+    }
+
+    async function postApi(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...payload, pin: STATE.pin })
+      });
+      return res.json();
+    }
+
+    function populatePeriodeSelects() {
+      const raw = (STATE.data.config.DAFTAR_PERIODE || STATE.data.periodeAktif).split(',');
+      const opts = raw.map(p => `<option value="${p.trim()}" ${p.trim() === STATE.data.periodeAktif ? 'selected' : ''}>${p.trim()}</option>`).join('');
+      document.getElementById('rankingPeriodeFilter').innerHTML = opts;
+      document.getElementById('alfaPeriodeFilter').innerHTML = `<option value="ALL">Semua Periode</option>` + opts;
+    }
+
+    function switchTab(tab) {
+      STATE.tab = tab;
+      STATE.activeSantriId = null;
+      document.getElementById('btnBack').classList.add('hide');
+      document.getElementById('mainTabs').classList.remove('hide');
+      document.getElementById('view-detail').classList.add('hide');
+      document.getElementById('headerTitle').textContent = 'Arsip Santri';
+      ['santri','ranking','info','jadwal','privat'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hide', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.tab === tab));
+      if (tab === 'ranking') renderRanking();
+      if (tab === 'info') renderInfoUmum();
+      if (tab === 'jadwal') renderJadwalUmum();
+      if (tab === 'privat') renderJadwalPrivat();
+    }
+
+    function goHome() { switchTab(STATE.tab); }
+
+    function setFilterJenjang(j) {
+      STATE.jenjangFilter = j;
+      document.querySelectorAll('.jf-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.jf === j));
+      renderSantriList();
+    }
+
+    function renderAll() {
+      renderSantriList();
+      if (STATE.activeSantriId) openDetail(STATE.activeSantriId);
+    }
+
+    function renderSantriList() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const list = STATE.data.santri.filter(s => {
+        if (STATE.jenjangFilter !== 'ALL' && s.Jenjang !== STATE.jenjangFilter) return false;
+        if (q && !String(s.Nama).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const el = document.getElementById('santriList');
+      if (!list.length) { el.innerHTML = `<div class="card p-6 text-center text-sm text-slate-400">Belum ada data santri.</div>`; return; }
+      el.innerHTML = list.map(s => {
+        const alfaCount = STATE.data.alfaLog.filter(a => a.ID_Santri === s.ID).reduce((acc, x) => acc + Number(x.Jumlah || 0), 0);
+        const badgeColor = s.Jenjang === 'AMTSILATI' ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-indigo-50 text-indigo-800 border-indigo-200';
+        const chk = STATE.isAdmin ? `<input type="checkbox" ${STATE.selectedIds.has(s.ID)?'checked':''} onclick="event.stopPropagation(); toggleSelect('${s.ID}')" class="mr-2 w-4 h-4 accent-teal-700" />` : '';
+        return `
+          <div onclick="openDetail('${s.ID}')" class="card p-3.5 flex items-center justify-between cursor-pointer hover:ring-2 hover:ring-teal-500/30 transition">
+            <div class="flex items-center gap-3">
+              ${chk}
+              <div class="w-10 h-10 rounded-full bg-teal-100 text-teal-800 font-bold flex items-center justify-center text-sm">${String(s.Nama).slice(0,2).toUpperCase()}</div>
+              <div>
+                <p class="font-semibold text-sm">${s.Nama}</p>
+                <p class="text-[11px] text-slate-500">${s.SubJenjang} • ditempuh ${s.TeksTempuh}</p>
+              </div>
+            </div>
+            <div class="text-right space-y-1">
+              <span class="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColor}">${s.Jenjang}</span>
+              <p class="text-[11px] text-slate-500">Alfa: <b class="${alfaCount > 0 ? 'text-rose-600' : 'text-emerald-600'}">${alfaCount}</b></p>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function toggleSelect(id) {
+      if (STATE.selectedIds.has(id)) STATE.selectedIds.delete(id); else STATE.selectedIds.add(id);
+      document.getElementById('selectedCount').textContent = STATE.selectedIds.size;
+    }
+
+    function openDetail(id) {
+      STATE.activeSantriId = id;
+      const s = STATE.data.santri.find(x => x.ID === id);
+      if (!s) return;
+      document.getElementById('btnBack').classList.remove('hide');
+      document.getElementById('mainTabs').classList.add('hide');
+      ['santri','ranking','info','jadwal','privat'].forEach(t => document.getElementById(`tab-${t}`).classList.add('hide'));
+      document.getElementById('view-detail').classList.remove('hide');
+      document.getElementById('headerTitle').textContent = s.Nama;
+
+      const alfaTotal = STATE.data.alfaLog.filter(a => a.ID_Santri === s.ID).reduce((a,b)=>a+Number(b.Jumlah||0),0);
+      const pLog = STATE.data.pascaNilai.filter(p => p.ID_Santri === s.ID);
+      const latestPasca = pLog.length ? pLog[pLog.length - 1].RataTotal : '-';
+
+      document.getElementById('detailHeaderCard').innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-teal-700 text-white font-bold flex items-center justify-center text-lg">${String(s.Nama).slice(0,2).toUpperCase()}</div>
+            <div>
+              <h2 class="font-bold text-base">${s.Nama}</h2>
+              <p class="text-xs text-slate-500">Mulai: ${s.TglMulai} • ${s.Status}</p>
+            </div>
+          </div>
+          <span class="text-xs font-bold px-3 py-1 rounded-full bg-teal-50 text-teal-800">${s.Jenjang}</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2 text-center">
+          <div class="bg-slate-50 rounded-xl p-2"><p class="text-[10px] text-slate-500">Posisi</p><p class="text-xs font-bold truncate">${s.SubJenjang}</p></div>
+          <div class="bg-teal-50 rounded-xl p-2"><p class="text-[10px] text-teal-700">Tempuh</p><p class="text-xs font-bold text-teal-900">${s.TeksTempuh}</p></div>
+          <div class="bg-rose-50 rounded-xl p-2"><p class="text-[10px] text-rose-700">Total Alfa</p><p class="text-xs font-bold text-rose-800">${alfaTotal}</p></div>
+          <div class="bg-indigo-50 rounded-xl p-2"><p class="text-[10px] text-indigo-700">Rata Pasca</p><p class="text-xs font-bold text-indigo-900">${latestPasca}</p></div>
+        </div>
+      `;
+      renderDetailTabs();
+    }
+
+    function switchDetailTab(dt) {
+      STATE.detailTab = dt;
+      document.querySelectorAll('.dt-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.dt === dt));
+      renderDetailTabs();
+    }
+
+    function renderDetailTabs() {
+      const s = STATE.data.santri.find(x => x.ID === STATE.activeSantriId);
+      const box = document.getElementById('detailContent');
+      if (STATE.detailTab === 'amtsilati') {
+        const logs = STATE.data.amtsilatiLog.filter(l => l.ID_Santri === s.ID);
+        let html = STATE.isAdmin && s.Jenjang === 'AMTSILATI' && s.SubJenjang.startsWith('Jilid') ? `
+          <div class="card p-4 border border-teal-200 bg-teal-50/50 space-y-2">
+            <p class="font-bold text-xs text-teal-900">Input Ujian ${s.SubJenjang} (≥ 91 Otomatis Naik)</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <input id="inTulis" type="number" placeholder="Tes Tulis" class="border rounded-lg px-2 py-1.5 text-xs bg-white" />
+              <input id="inLisan" type="number" placeholder="Tes Lisan" class="border rounded-lg px-2 py-1.5 text-xs bg-white" />
+              <select id="inNgajar" class="border rounded-lg px-2 py-1.5 text-xs bg-white"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+              <button onclick="submitAmtsilatiUjian('${s.ID}')" class="bg-teal-700 text-white rounded-lg text-xs font-semibold px-3 py-1.5">Simpan Nilai</button>
+            </div>
+          </div>` : '';
+        html += logs.length ? logs.map(l => `
+          <div class="card p-3 flex items-center justify-between">
+            <div>
+              <p class="font-semibold text-xs">${l.Tahap} • <span class="text-slate-500 font-normal">${l.TglMulai} s/d ${l.TglUjian} (${l.TeksTempuh})</span></p>
+              <p class="text-[11px] text-slate-600 mt-0.5">Tulis: <b>${l.TesTulis||'-'}</b> | Lisan: <b>${l.TesLisan||'-'}</b> | Mengajar: <b>${l.TesMengajar||'-'}</b></p>
+            </div>
+            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full ${l.StatusNaik==='NAIK'?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-700'}">${l.StatusNaik}</span>
+          </div>`).join('') : `<div class="card p-5 text-center text-xs text-slate-400">Belum ada riwayat ujian Amtsilati.</div>`;
+        box.innerHTML = html;
+      }
+
+      if (STATE.detailTab === 'praktek') {
+        const p = STATE.data.praktekNilai.find(x => x.ID_Santri === s.ID);
+        let html = '';
+        if (STATE.isAdmin && s.SubJenjang === 'Pra Praktek') {
+          html += `<div class="card p-4 border border-amber-200 bg-amber-50 space-y-2">
+            <p class="font-bold text-xs text-amber-900">Checklist Pra Praktek (Semua tercentang = Naik Kelas Praktek)</p>
+            <div class="flex flex-wrap gap-3 text-xs">
+              <label><input type="checkbox" id="ckQ"> TAHQIQ QOIDAH</label>
+              <label><input type="checkbox" id="ckT"> TAHQIQ TATIMAH</label>
+              <label><input type="checkbox" id="ckS"> TAHQIQ SORFIYAH</label>
+            </div>
+            <button onclick="submitPraPraktek('${s.ID}')" class="bg-amber-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">Simpan Checklist</button>
+          </div>`;
+        }
+        if (STATE.isAdmin && (s.SubJenjang === 'Kelas Praktek' || p)) {
+          html += `<div class="card p-4 space-y-2 border border-teal-200">
+            <p class="font-bold text-xs">Input Nilai Kelas Praktek (Lulus otomatis → Pasca THOHAROH)</p>
+            <div class="grid grid-cols-5 gap-1.5"><input id="tj1" type="number" placeholder="J1" value="${p?.TulisJ1||''}" class="border rounded p-1 text-xs"/><input id="tj2" type="number" placeholder="J2" value="${p?.TulisJ2||''}" class="border rounded p-1 text-xs"/><input id="tj3" type="number" placeholder="J3" value="${p?.TulisJ3||''}" class="border rounded p-1 text-xs"/><input id="tj4" type="number" placeholder="J4" value="${p?.TulisJ4||''}" class="border rounded p-1 text-xs"/><input id="tj5" type="number" placeholder="J5" value="${p?.TulisJ5||''}" class="border rounded p-1 text-xs"/></div>
+            <div class="grid grid-cols-3 gap-1.5"><input id="lq" type="number" placeholder="Lisan Qoidah" value="${p?.LisanQoidah||''}" class="border rounded p-1 text-xs"/><input id="lt" type="number" placeholder="Lisan Tatimah" value="${p?.LisanTatimah||''}" class="border rounded p-1 text-xs"/><input id="ls" type="number" placeholder="Lisan Sorfiyah" value="${p?.LisanSorfiyah||''}" class="border rounded p-1 text-xs"/></div>
+            <div class="grid grid-cols-4 gap-1.5"><input id="pkMakna" type="number" placeholder="Makna (≥75)" value="${p?.TesMakna||''}" class="border rounded p-1 text-xs"/><select id="pkNgajar" class="border rounded p-1 text-xs"><option>A</option><option>B</option><option>C</option><option>D</option></select><input id="pkBP" type="number" placeholder="Baca Pst (≥60)" value="${p?.BacaPesantren||''}" class="border rounded p-1 text-xs"/><input id="pkBK" type="number" placeholder="Baca Krw (≥60)" value="${p?.BacaKorwil||''}" class="border rounded p-1 text-xs"/></div>
+            <button onclick="submitPraktek('${s.ID}')" class="bg-teal-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">Hitung & Simpan Kelulusan</button>
+          </div>`;
+        }
+        html += p ? `<div class="card p-4 text-xs space-y-1">
+          <div class="flex justify-between font-bold"><span>Status Akhir</span><span class="${p.StatusLulus==='LULUS'?'text-emerald-600':'text-rose-600'}">${p.StatusLulus} (Rata: ${p.RataTotal})</span></div>
+          <p>Rata Tulis (≥91): <b class="${p.RataTulis>=91?'text-emerald-600':'text-rose-600'}">${p.RataTulis}</b> | Rata Lisan (≥91): <b class="${p.RataLisan>=91?'text-emerald-600':'text-rose-600'}">${p.RataLisan}</b></p>
+          <p>Makna (≥75): <b class="${p.TesMakna>=75?'text-emerald-600':'text-rose-600'}">${p.TesMakna}</b> | Mengajar: <b>${p.TesMengajar}</b> | Baca Pst: <b class="${p.BacaPesantren>=60?'text-emerald-600':'text-rose-600'}">${p.BacaPesantren}</b> | Baca Krw: <b class="${p.BacaKorwil>=60?'text-emerald-600':'text-rose-600'}">${p.BacaKorwil}</b></p>
+        </div>` : `<div class="card p-5 text-center text-xs text-slate-400">Belum ada nilai Kelas Praktek.</div>`;
+        box.innerHTML = html;
+      }
+
+      if (STATE.detailTab === 'pasca') {
+        const logs = STATE.data.pascaNilai.filter(x => x.ID_Santri === s.ID);
+        let html = '';
+        if (STATE.isAdmin && s.Jenjang === 'PASCA') {
+          const hasBaca = PASCA_WITH_BACA.includes(s.SubJenjang);
+          html += `<div class="card p-4 border border-indigo-200 bg-indigo-50/40 space-y-2">
+            <div class="flex justify-between items-center">
+              <p class="font-bold text-xs text-indigo-900">Input Nilai ${s.SubJenjang}</p>
+              <button onclick="submitNaikPasca('${s.ID}')" class="bg-emerald-600 text-white text-[11px] px-2.5 py-1 rounded-lg font-semibold">Naikkan Kelas ↑</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5"><input id="ps1" type="number" placeholder="Sim 1" class="border rounded p-1 text-xs bg-white"/><input id="ps2" type="number" placeholder="Sim 2" class="border rounded p-1 text-xs bg-white"/><input id="ps3" type="number" placeholder="Sim 3" class="border rounded p-1 text-xs bg-white"/><input id="ps4" type="number" placeholder="Sim 4" class="border rounded p-1 text-xs bg-white"/></div>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${hasBaca ? `<input id="pBaca" type="number" placeholder="Baca Akhir (≥60)" class="border rounded p-1 text-xs bg-white"/>` : `<input disabled placeholder="Tanpa Baca Akhir" class="border rounded p-1 text-xs bg-slate-100"/>`}
+              <input id="pTulis" type="number" placeholder="Tulis Akhir (≥60)" class="border rounded p-1 text-xs bg-white"/>
+            </div>
+            <button onclick="submitPasca('${s.ID}','${s.SubJenjang}')" class="bg-indigo-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">Simpan Nilai Semester</button>
+          </div>`;
+        }
+        html += logs.length ? logs.map(l => `
+          <div class="card p-3 flex justify-between items-center text-xs">
+            <div><p class="font-bold">${l.Kelas} <span class="font-normal text-slate-500">(${l.Periode})</span></p><p class="text-[11px] text-slate-600">Sim: ${l.Sim1}, ${l.Sim2}, ${l.Sim3}, ${l.Sim4} | Tulis: ${l.TulisAkhir} ${l.BacaAkhir!==''?'| Baca: '+l.BacaAkhir:''}</p></div>
+            <span class="font-bold px-2.5 py-1 rounded-full ${l.RataTotal>=60?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-700'}">${l.RataTotal}</span>
+          </div>`).join('') : `<div class="card p-5 text-center text-xs text-slate-400">Belum ada arsip nilai Pasca.</div>`;
+        box.innerHTML = html;
+      }
+
+      if (STATE.detailTab === 'alfa') {
+        const mFilter = document.getElementById('alfaMonthFilter').value;
+        const pFilter = document.getElementById('alfaPeriodeFilter').value;
+        const rows = STATE.data.alfaLog.filter(a => a.ID_Santri === s.ID && (!mFilter || a.Bulan === mFilter) && (pFilter === 'ALL' || a.Periode === pFilter));
+        let html = STATE.isAdmin ? `<div class="card p-3 flex gap-2 items-center"><input id="afJml" type="number" value="1" class="w-16 border rounded p-1.5 text-xs"/><input id="afKet" placeholder="Keterangan alfa" class="flex-1 border rounded p-1.5 text-xs"/><button onclick="submitAddAlfa('${s.ID}')" class="bg-rose-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">+ Alfa</button></div>` : '';
+        html += rows.length ? rows.map(r => `<div class="card p-3 flex justify-between text-xs"><div><b>${r.Tanggal}</b> <span class="text-slate-500">• ${r.Periode}</span><p class="text-[11px] text-slate-600">${r.Keterangan||'-'}</p></div><span class="font-bold text-rose-600">+${r.Jumlah} Alfa</span></div>`).join('') : `<div class="card p-5 text-center text-xs text-slate-400">Tidak ada catatan alfa pada filter ini.</div>`;
+        box.innerHTML = html;
+      }
+    }
+
+    function renderRanking() {
+      const p = document.getElementById('rankingPeriodeFilter').value;
+      const box = document.getElementById('rankingContent');
+      let html = '';
+      PASCA_CLASSES.forEach(cls => {
+        const items = STATE.data.pascaNilai.filter(x => x.Periode === p && x.Kelas === cls).sort((a,b) => Number(b.RataTotal) - Number(a.RataTotal)).slice(0, 3);
+        if (!items.length) return;
+        html += `<div class="card p-4 space-y-2"><h3 class="font-bold text-sm text-teal-800">🏆 Top 3 Kelas ${cls}</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-2">` +
+          items.map((it, idx) => {
+            const s = STATE.data.santri.find(z => z.ID === it.ID_Santri) || { Nama: it.ID_Santri };
+            const medal = idx===0?'🥇':idx===1?'🥈':'🥉';
+            return `<div class="bg-gradient-to-br from-teal-50 to-white border rounded-xl p-3 flex items-center gap-2.5"><span class="text-xl">${medal}</span><div class="min-w-0"><p class="font-bold text-xs truncate">${s.Nama}</p><p class="text-[11px] text-teal-700 font-semibold">Rata-rata: ${it.RataTotal}</p></div></div>`;
+          }).join('') + `</div></div>`;
+      });
+
+      const alfaMap = {};
+      STATE.data.alfaLog.filter(a => a.Periode === p).forEach(a => { alfaMap[a.ID_Santri] = (alfaMap[a.ID_Santri]||0) + Number(a.Jumlah||0); });
+      const topAlfa = Object.entries(alfaMap).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      html += `<div class="card p-4 space-y-2"><h3 class="font-bold text-sm text-rose-700">⚠ Ranking Alfa Terbanyak (${p})</h3>` +
+        (topAlfa.length ? topAlfa.map(([id, jml], i) => {
+          const s = STATE.data.santri.find(z => z.ID === id) || { Nama: id };
+          return `<div class="flex justify-between text-xs py-1.5 border-b last:border-0"><span><b>#${i+1}</b> ${s.Nama}</span><span class="font-bold text-rose-600">${jml} Alfa</span></div>`;
+        }).join('') : `<p class="text-xs text-slate-400">Belum ada data alfa pada periode ini.</p>`) + `</div>`;
+      box.innerHTML = html || `<div class="card p-6 text-center text-xs text-slate-400">Belum ada data ranking untuk periode ${p}.</div>`;
+    }
+
+    function renderInfoUmum() {
+      const info = STATE.data.infoUmum[0] || { Judul: 'Informasi Departemen Pendidikan', Isi: '-', TglUpdate: '-' };
+      document.getElementById('tab-info').innerHTML = `<div class="card p-5 space-y-2"><h3 class="font-bold text-base text-teal-800">${info.Judul}</h3><p class="text-sm leading-relaxed text-slate-700 whitespace-pre-line">${info.Isi}</p><p class="text-[11px] text-slate-400">Diperbarui: ${info.TglUpdate}</p></div>`;
+    }
+
+    function renderJadwalUmum() {
+      const rows = STATE.data.jadwalUmum;
+      document.getElementById('tab-jadwal').innerHTML = `<div class="card p-4 space-y-2"><h3 class="font-bold text-sm text-teal-800">📅 Jadwal Umum 1 Semester</h3>` +
+        (rows.length ? rows.map(r => `<div class="border-b last:border-0 py-2 flex justify-between text-xs"><div><p class="font-bold">${r.Kegiatan}</p><p class="text-slate-500">${r.Keterangan||''}</p></div><span class="text-teal-700 font-semibold">${r.Tanggal}</span></div>`).join('') : `<p class="text-xs text-slate-400">Belum ada jadwal.</p>`) + `</div>`;
+    }
+
+    function renderJadwalPrivat() {
+      const box = document.getElementById('tab-privat');
+      if (!STATE.privateData) { box.innerHTML = `<div class="card p-5 text-center text-xs">Memuat jadwal privat...</div>`; return; }
+      const rows = STATE.privateData.jadwalPrivat || [];
+      box.innerHTML = `<div class="card p-4 space-y-2 border border-amber-200"><h3 class="font-bold text-sm text-amber-900">🔒 Jadwal Privat Departemen</h3>` +
+        (rows.length ? rows.map(r => `<div class="border-b last:border-0 py-2 flex justify-between text-xs"><div><p class="font-bold">${r.Agenda}</p><p class="text-slate-500">PJ: ${r.PenanggungJawab} • ${r.Keterangan||''}</p></div><span class="font-semibold text-amber-800">${r.Tanggal}</span></div>`).join('') : `<p class="text-xs text-slate-400">Belum ada agenda privat.</p>`) + `</div>`;
+    }
+
+    /* ==================== ADMIN ACTIONS ==================== */
+    function openPinModal() {
+      if (STATE.isAdmin) {
+        STATE.isAdmin = false; STATE.pin = '';
+        document.getElementById('btnAdminToggle').textContent = 'Login Admin';
+        document.getElementById('headerSub').textContent = 'Departemen Pendidikan • Mode Tamu';
+        document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hide'));
+        renderAll(); switchTab('santri');
+        return;
+      }
+      document.getElementById('pinModal').classList.remove('hide');
+    }
+    function closeModal(id) { document.getElementById(id).classList.add('hide'); }
+
+    async function submitPin() {
+      const pin = document.getElementById('pinInput').value.trim();
+      const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ action:'verifyPin', pin }) }).then(r=>r.json());
+      if (res.ok) {
+        STATE.isAdmin = true; STATE.pin = pin;
+        closeModal('pinModal');
+        document.getElementById('btnAdminToggle').textContent = 'Keluar Admin';
+        document.getElementById('headerSub').textContent = 'Departemen Pendidikan • MODE ADMIN';
+        document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('hide'));
+        STATE.privateData = await postApi({ action: 'getPrivateData' });
+        renderAll();
+      } else {
+        alert('PIN salah!');
+      }
+    }
+
+    function openAddSantriModal() { document.getElementById('santriModal').classList.remove('hide'); }
+    async function submitAddSantri() {
+      await postApi({ action:'saveSantri', data:{ Nama:mNama.value, NIS:mNIS.value, Jenjang:mJenjang.value, SubJenjang:mSubJenjang.value, FotoURL:mFoto.value } });
+      closeModal('santriModal'); loadAll();
+    }
+    async function deleteSelectedSantri() {
+      if (!STATE.selectedIds.size) return alert('Pilih santri dulu.');
+      if (!confirm(`Hapus ${STATE.selectedIds.size} santri terpilih?`)) return;
+      await postApi({ action:'deleteSantriBulk', ids: Array.from(STATE.selectedIds) });
+      STATE.selectedIds.clear(); loadAll();
+    }
+    async function submitAmtsilatiUjian(id) {
+      const r = await postApi({ action:'inputAmtsilatiUjian', data:{ idSantri:id, tesTulis:inTulis.value, tesLisan:inLisan.value, tesMengajar:inNgajar.value } });
+      alert(r.naik ? `Lulus! Otomatis naik ke ${r.nextTahap}` : 'Nilai di bawah 91, tetap di jilid ini.'); loadAll();
+    }
+    async function submitPraPraktek(id) {
+      const r = await postApi({ action:'savePraPraktekChecklist', data:{ idSantri:id, tahqiqQoidah:ckQ.checked, tahqiqTatimah:ckT.checked, tahqiqSorfiyah:ckS.checked } });
+      alert(r.naik ? 'Semua tahqiq terpenuhi! Naik ke Kelas Praktek.' : 'Checklist tersimpan (belum lengkap).'); loadAll();
+    }
+    async function submitPraktek(id) {
+      const r = await postApi({ action:'savePraktekNilai', data:{ idSantri:id, tj1:tj1.value, tj2:tj2.value, tj3:tj3.value, tj4:tj4.value, tj5:tj5.value, lq:lq.value, lt:lt.value, ls:ls.value, tesMakna:pkMakna.value, tesMengajar:pkNgajar.value, bacaPesantren:pkBP.value, bacaKorwil:pkBK.value } });
+      alert(r.lulus ? `LULUS! Rata-rata ${r.rataTotal}. Otomatis pindah ke Pasca THOHAROH.` : `Belum memenuhi acuan. Rata-rata ${r.rataTotal}.`); loadAll();
+    }
+    async function submitPasca(id, kelas) {
+      await postApi({ action:'savePascaNilai', data:{ idSantri:id, kelas, sim1:ps1.value, sim2:ps2.value, sim3:ps3.value, sim4:ps4.value, bacaAkhir:document.getElementById('pBaca')?.value||0, tulisAkhir:pTulis.value } });
+      alert('Nilai semester tersimpan.'); loadAll();
+    }
+    async function submitNaikPasca(id) {
+      if (!confirm('Naikkan santri ini ke kelas berikutnya?')) return;
+      const r = await postApi({ action:'naikKelasPasca', idSantri:id, statusNaik:'NAIK' });
+      alert('Posisi sekarang: ' + r.nextClass); loadAll();
+    }
+    async function submitAddAlfa(id) {
+      await postApi({ action:'addAlfa', data:{ idSantri:id, jumlah:afJml.value, keterangan:afKet.value } });
+      loadAll();
+    }
+    async function openConfigModal() {
+      const p = prompt('Ubah Periode Aktif:', STATE.data.periodeAktif);
+      if (p) { await postApi({ action:'updateConfig', data:{ PERIODE_AKTIF: p.trim() } }); loadAll(); }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
