@@ -190,12 +190,12 @@
     };
 
     // ---------- Warna, kirim data, edit santri ----------
-    const WARNA_TAHUN = ['#2563eb','#16a34a','#ea580c','#9333ea','#dc2626','#0d9488','#db2777','#92400e','#4f46e5','#475569'];
+    const WARNA_TAHUN = ['#2563eb','#0891b2','#ea580c','#9333ea','#dc2626','#0d9488','#db2777','#92400e','#4f46e5','#475569'];
     const WARNA_LEVEL = ['#0369a1','#15803d','#a16207','#7e22ce','#be123c','#0f766e','#c2410c','#1d4ed8','#4d7c0f','#a21caf','#b91c1c','#0e7490','#6d28d9','#854d0e','#334155'];
     const LEVEL = Object.keys(ORDER_MAP);
     const tahunOk = t => /^\d{4}$/.test(String(t));
     function badgeAngkatan(t) {
-      const w = tahunOk(t) ? WARNA_TAHUN[(((t - 2021) % 10) + 10) % 10] : '#94a3b8';
+      const w = tahunOk(t) ? ({ 2024: '#ca8a04', 2025: '#6b7280', 2026: '#16a34a' }[t] || WARNA_TAHUN[(((t - 2021) % 10) + 10) % 10]) : '#0f172a';
       return `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full text-white" style="background:${w}">${tahunOk(t) ? 'Angkatan ' + t : 'Angkatan belum diatur'}</span>`;
     }
     function badgeLevel(x) {
