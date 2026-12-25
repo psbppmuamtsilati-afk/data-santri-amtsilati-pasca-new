@@ -64,6 +64,13 @@
         <button onclick="openConfigModal()" class="text-xs bg-white border border-teal-300 text-teal-800 px-3 py-1.5 rounded-xl font-medium">⚙ Periode Aktif</button>
       </div>
 
+      <div class="admin-only hide card p-3 flex flex-wrap gap-2 items-center text-xs">
+        <button onclick="pilihSemua()" class="border rounded-lg px-2 py-1">Pilih semua yang tampil</button>
+        <select id="bulkAngkatan" class="border rounded-lg px-2 py-1"></select>
+        <select id="bulkSub" class="border rounded-lg px-2 py-1"></select>
+        <button onclick="terapkanBulk()" class="bg-teal-700 text-white rounded-lg px-3 py-1 font-semibold">Terapkan ke terpilih</button>
+      </div>
+      <select id="filterAngkatan" onchange="renderSantriList()" class="text-xs border rounded-xl px-3 py-1.5 bg-white"></select>
       <div id="santriList" class="space-y-2.5"></div>
     </section>
 
@@ -118,7 +125,7 @@
   <div id="pinModal" class="hide fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="card w-full max-w-xs p-5 space-y-3">
       <h3 class="font-bold text-base">Masuk Mode Admin</h3>
-      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN Admin (123456)" class="w-full border rounded-xl px-3 py-2 text-center tracking-widest text-lg outline-teal-600" />
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN Admin" class="w-full border rounded-xl px-3 py-2 text-center tracking-widest text-lg outline-teal-600" />
       <div class="flex gap-2 justify-end">
         <button onclick="closeModal('pinModal')" class="text-xs px-3 py-2 rounded-xl bg-slate-100">Batal</button>
         <button onclick="submitPin()" class="text-xs px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Masuk</button>
@@ -128,19 +135,17 @@
 
   <!-- MODAL TAMBAH SANTRI -->
   <div id="santriModal" class="hide fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="card w-full max-w-sm p-5 space-y-3">
-      <h3 class="font-bold text-base">Tambah Santri</h3>
-      <input id="mNama" placeholder="Nama Lengkap" class="w-full border rounded-xl px-3 py-2 text-sm" />
-      <input id="mNIS" placeholder="NIS (opsional)" class="w-full border rounded-xl px-3 py-2 text-sm" />
-      <input id="mAngkatan" value="1448-1449 H" placeholder="Tahun Angkatan" class="w-full border rounded-xl px-3 py-2 text-sm" />
-      <select id="mJenjang" class="w-full border rounded-xl px-3 py-2 text-sm">
-        <option value="AMTSILATI">AMTSILATI</option>
-        <option value="PASCA">PASCA</option>
-      </select>
-      <input id="mSubJenjang" value="Jilid 1" placeholder="Jilid 1 / THOHAROH" class="w-full border rounded-xl px-3 py-2 text-sm" />
+    <div class="card w-full max-w-sm p-5 space-y-2 text-sm">
+      <h3 id="mJudul" class="font-bold text-base"></h3>
+      <input id="mNama" placeholder="Nama Lengkap" class="w-full border rounded-xl px-3 py-2" />
+      <input id="mNIS" placeholder="NIS (opsional)" class="w-full border rounded-xl px-3 py-2" />
+      <label class="block text-xs">Angkatan (Masehi)<select id="mAngkatan" class="w-full border rounded-xl px-3 py-2"></select></label>
+      <label class="block text-xs">Jilid / Kelas<select id="mSub" class="w-full border rounded-xl px-3 py-2"></select></label>
+      <label class="block text-xs">Tanggal mulai<input id="mTgl" type="date" class="w-full border rounded-xl px-3 py-2" /></label>
+      <label class="block text-xs">Status<select id="mStatus" class="w-full border rounded-xl px-3 py-2"></select></label>
       <div class="flex gap-2 justify-end">
         <button onclick="closeModal('santriModal')" class="text-xs px-3 py-2 rounded-xl bg-slate-100">Batal</button>
-        <button onclick="submitAddSantri()" class="text-xs px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan</button>
+        <button onclick="submitSantri()" class="text-xs px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan</button>
       </div>
     </div>
   </div>
@@ -151,7 +156,8 @@
       <h3 class="font-bold text-base">Edit Hasil Inputan Ujian</h3>
       <p class="text-[11px] text-slate-500">Jika nilai diubah menjadi &lt; 91, santri yang sempat naik otomatis dikembalikan ke jilid sebelumnya.</p>
       <input type="hidden" id="editLogId" />
-      <div class="grid grid-cols-2 gap-2">
+      <label id="editPraBox" class="hide block text-sm"><input type="checkbox" id="editPra"> Ketiga tahqiq lulus</label>
+      <div id="editNilaiBox" class="grid grid-cols-2 gap-2">
         <input id="editTulis" type="number" placeholder="Tes Tulis" class="border rounded-xl px-3 py-2 text-sm" />
         <input id="editLisan" type="number" placeholder="Tes Lisan" class="border rounded-xl px-3 py-2 text-sm" />
       </div>
@@ -183,6 +189,93 @@
       activeSantriId: null, detailTab: 'amtsilati', privateData: null
     };
 
+    // ---------- Warna, kirim data, edit santri ----------
+    const WARNA_TAHUN = ['#2563eb','#16a34a','#ea580c','#9333ea','#dc2626','#0d9488','#db2777','#92400e','#4f46e5','#475569'];
+    const WARNA_LEVEL = ['#0369a1','#15803d','#a16207','#7e22ce','#be123c','#0f766e','#c2410c','#1d4ed8','#4d7c0f','#a21caf','#b91c1c','#0e7490','#6d28d9','#854d0e','#334155'];
+    const LEVEL = Object.keys(ORDER_MAP);
+    const tahunOk = t => /^\d{4}$/.test(String(t));
+    function badgeAngkatan(t) {
+      const w = tahunOk(t) ? WARNA_TAHUN[(((t - 2021) % 10) + 10) % 10] : '#94a3b8';
+      return `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full text-white" style="background:${w}">${tahunOk(t) ? 'Angkatan ' + t : 'Angkatan belum diatur'}</span>`;
+    }
+    function badgeLevel(x) {
+      const w = WARNA_LEVEL[LEVEL.indexOf(x)] || '#475569';
+      return `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border" style="color:${w};border-color:${w};background:${w}18">${x}</span>`;
+    }
+    const opsi = (arr, awal) => (awal ? `<option value="">${awal}</option>` : '') + arr.map(v => `<option>${v}</option>`).join('');
+    const TAHUN = Array.from({ length: 16 }, (_, i) => String(2018 + i));
+    filterAngkatan.innerHTML = opsi(TAHUN, 'Semua angkatan');
+    bulkAngkatan.innerHTML = opsi(TAHUN, 'Angkatan tetap');
+    bulkSub.innerHTML = opsi(LEVEL, 'Jilid/kelas tetap');
+
+    let sibuk = false;
+    async function kirim(payload) {
+      if (sibuk) return null;
+      sibuk = true; document.body.style.cursor = 'wait';
+      try {
+        const r = await postApi(payload);
+        if (!r.ok) { alert('Gagal: ' + (r.error || 'tidak diketahui')); return null; }
+        await loadAll();
+        return r;
+      } catch (e) { alert('Gagal terhubung: ' + e.message); return null; }
+      finally { sibuk = false; document.body.style.cursor = ''; }
+    }
+
+    function bukaSantri(id) {
+      const s = STATE.data.santri.find(x => x.ID === id) || {};
+      STATE.editSantriId = id || '';
+      mJudul.textContent = id ? 'Edit Santri' : 'Tambah Santri';
+      mNama.value = s.Nama || ''; mNIS.value = s.NIS || '';
+      mAngkatan.innerHTML = opsi(TAHUN, 'Pilih tahun');
+      mAngkatan.value = id ? (tahunOk(s.TahunAngkatan) ? s.TahunAngkatan : '') : new Date().getFullYear();
+      mSub.innerHTML = opsi(LEVEL); mSub.value = s.SubJenjang || 'Jilid 1';
+      mTgl.value = s.TglMulai || '';
+      mStatus.innerHTML = opsi([...new Set(['Aktif', 'Aktif (Lulus Amtsilati)', 'Cuti', 'Boyong', 'LULUS PASCA', s.Status].filter(Boolean))]);
+      mStatus.value = s.Status || 'Aktif';
+      santriModal.classList.remove('hide');
+    }
+    const openAddSantriModal = () => bukaSantri('');
+    async function submitSantri() {
+      if (!mNama.value.trim()) return alert('Isi nama santri.');
+      const lama = STATE.data.santri.find(x => x.ID === STATE.editSantriId) || {};
+      const data = { ID: STATE.editSantriId, Nama: mNama.value.trim(), NIS: mNIS.value, TahunAngkatan: mAngkatan.value, SubJenjang: mSub.value,
+        Jenjang: PASCA_CLASSES.includes(mSub.value) ? 'PASCA' : 'AMTSILATI', TglMulai: mTgl.value, Status: mStatus.value, Catatan: lama.Catatan || '' };
+      if (await kirim({ action: 'saveSantri', data })) closeModal('santriModal');
+    }
+    function pilihSemua() {
+      document.querySelectorAll('#santriList input[type=checkbox]').forEach(c => { if (!c.checked) c.click(); });
+    }
+    async function terapkanBulk() {
+      const data = { ids: [...STATE.selectedIds], angkatan: bulkAngkatan.value, sub: bulkSub.value };
+      if (!data.ids.length || (!data.angkatan && !data.sub)) return alert('Pilih santri, lalu pilih angkatan atau jilid.');
+      if (!confirm(`Ubah ${data.ids.length} santri?`)) return;
+      if (await kirim({ action: 'bulkSantri', data })) { STATE.selectedIds.clear(); selectedCount.textContent = 0; renderSantriList(); }
+    }
+
+    // ---------- Edit / hapus nilai ----------
+    async function hapusPraktek(id) {
+      if (confirm('Hapus nilai praktek? Jika sudah lulus, santri kembali ke Kelas Praktek.')) await kirim({ action: 'deletePraktek', idSantri: id });
+    }
+    async function hapusPasca(id) {
+      if (confirm('Hapus nilai semester ini?')) await kirim({ action: 'deletePasca', id });
+    }
+    function editPasca(id) {
+      const l = STATE.data.pascaNilai.find(x => x.ID_Log === id);
+      const s = STATE.data.santri.find(x => x.ID === l.ID_Santri);
+      const isi = prompt('Ubah nilai, pisahkan dengan koma:\nSim1, Sim2, Sim3, Sim4, Tulis' + (PASCA_WITH_BACA.includes(l.Kelas) ? ', Baca' : ''),
+        [l.Sim1, l.Sim2, l.Sim3, l.Sim4, l.TulisAkhir].concat(PASCA_WITH_BACA.includes(l.Kelas) ? [l.BacaAkhir] : []).join(', '));
+      if (!isi) return;
+      const [sim1, sim2, sim3, sim4, tulisAkhir, bacaAkhir] = isi.split(',').map(v => Number(v.trim()));
+      if ([sim1, sim2, sim3, sim4, tulisAkhir].some(isNaN)) return alert('Format nilai salah.');
+      kirim({ action: 'savePascaNilai', data: { idSantri: s.ID, kelas: l.Kelas, periode: l.Periode, sim1, sim2, sim3, sim4, tulisAkhir, bacaAkhir } });
+    }
+    function editUstadz(id) {
+      const u = STATE.data.ustadzList.find(x => x.ID_Ustadz === id);
+      STATE.editUstadzId = id;
+      uNama.value = u.Nama; uMengajar.value = u.Mengajar; uWA.value = u.NoWA;
+      window.scrollTo(0, 0); uNama.focus();
+    }
+
     async function loadAll() {
       document.getElementById('loadingBar').classList.remove('hide');
       try {
@@ -198,7 +291,7 @@
         return;
       }
       document.getElementById('loadingBar').classList.add('hide');
-      switchTab(STATE.tab);
+      if (!STATE.activeSantriId) switchTab(STATE.tab);
     }
 
     async function postApi(payload) {
@@ -260,7 +353,7 @@
     function renderSantriList() {
       const q = (document.getElementById('searchInput').value || '').toLowerCase();
       const list = STATE.data.santri
-        .filter(s => (STATE.jenjangFilter === 'ALL' || s.Jenjang === STATE.jenjangFilter) && (!q || String(s.Nama).toLowerCase().includes(q)))
+        .filter(s => (STATE.jenjangFilter === 'ALL' || s.Jenjang === STATE.jenjangFilter) && (!filterAngkatan.value || String(s.TahunAngkatan) === filterAngkatan.value) && (!q || String(s.Nama).toLowerCase().includes(q)))
         .sort((a, b) => (ORDER_MAP[a.SubJenjang] || 99) - (ORDER_MAP[b.SubJenjang] || 99) || String(a.Nama).localeCompare(String(b.Nama)));
 
       const el = document.getElementById('santriList');
@@ -276,7 +369,7 @@
               <div class="w-10 h-10 rounded-full bg-teal-100 text-teal-800 font-bold flex items-center justify-center text-sm">${String(s.Nama).slice(0,2).toUpperCase()}</div>
               <div>
                 <p class="font-semibold text-sm">${s.Nama}</p>
-                <p class="text-[11px] text-slate-500">${s.SubJenjang} • ditempuh ${s.TeksTempuh} • Angkatan ${s.TahunAngkatan || '-'}</p>
+                <p class="text-[11px] text-slate-500">${badgeLevel(s.SubJenjang)} ${badgeAngkatan(s.TahunAngkatan)} ditempuh ${s.TeksTempuh}</p>
               </div>
             </div>
             <div class="text-right space-y-1">
@@ -291,7 +384,7 @@
       const list = STATE.data.ustadzList || [];
       document.getElementById('ustadzList').innerHTML = list.length ? list.map(u => {
         const wa = String(u.NoWA || '').replace(/\D/g, '');
-        const delBtn = STATE.isAdmin ? `<button onclick="deleteUstadz('${u.ID_Ustadz}')" class="text-xs text-rose-600 font-semibold px-2">Hapus</button>` : '';
+        const delBtn = STATE.isAdmin ? `<button onclick="editUstadz('${u.ID_Ustadz}')" class="text-xs text-teal-700 font-semibold px-2">Edit</button><button onclick="deleteUstadz('${u.ID_Ustadz}')" class="text-xs text-rose-600 font-semibold px-2">Hapus</button>` : '';
         return `
           <div class="card p-4 flex items-center justify-between gap-3">
             <div>
@@ -338,7 +431,8 @@
             <div class="w-12 h-12 rounded-2xl bg-teal-700 text-white font-bold flex items-center justify-center text-lg">${String(s.Nama).slice(0,2).toUpperCase()}</div>
             <div>
               <h2 class="font-bold text-base">${s.Nama}</h2>
-              <p class="text-xs text-slate-500">Angkatan: <b>${s.TahunAngkatan || '-'}</b> • Mulai: ${s.TglMulai} • ${s.Status}</p>
+              <p class="text-xs text-slate-500">Mulai: ${s.TglMulai} • ${s.Status}</p>
+              <p>${badgeLevel(s.SubJenjang)} ${badgeAngkatan(s.TahunAngkatan)} ${STATE.isAdmin ? `<button onclick="bukaSantri('${s.ID}')" class="text-[11px] bg-slate-100 px-2 py-0.5 rounded-lg font-semibold">Edit santri</button>` : ''}</p>
             </div>
           </div>
           <span class="text-xs font-bold px-3 py-1 rounded-full bg-teal-50 text-teal-800">${s.Jenjang}</span>
@@ -427,11 +521,12 @@
             <button onclick="submitPraktek('${s.ID}')" class="bg-teal-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">Hitung & Simpan Kelulusan</button>
           </div>`;
         }
-        html += p ? `<div class="card p-4 text-xs space-y-1">
+        html += p ? `<div class="card p-4 text-xs space-y-1">${STATE.isAdmin ? `<p class="text-slate-500">Ubah angka di form atas lalu simpan. <button onclick="hapusPraktek('${s.ID}')" class="text-rose-600 font-semibold">Hapus nilai</button></p>` : ''}
           <div class="flex justify-between font-bold"><span>Status Akhir</span><span class="${p.StatusLulus==='LULUS'?'text-emerald-600':'text-rose-600'}">${p.StatusLulus} (Rata: ${p.RataTotal})</span></div>
           <p>Rata Tulis: <b class="${p.RataTulis>=91?'text-emerald-600':'text-rose-600'}">${p.RataTulis}</b> | Rata Lisan: <b class="${p.RataLisan>=91?'text-emerald-600':'text-rose-600'}">${p.RataLisan}</b> | Makna: <b class="${p.TesMakna>=75?'text-emerald-600':'text-rose-600'}">${p.TesMakna}</b></p>
         </div>` : `<div class="card p-5 text-center text-xs text-slate-400">Belum ada nilai Kelas Praktek.</div>`;
         box.innerHTML = html;
+        if (p && document.getElementById('pkNgajar')) pkNgajar.value = p.TesMengajar || 'A';
       }
 
       if (STATE.detailTab === 'pasca') {
@@ -456,6 +551,7 @@
           <div class="card p-3 flex justify-between items-center text-xs">
             <div><p class="font-bold">${l.Kelas} <span class="font-normal text-slate-500">(${l.Periode})</span></p><p class="text-[11px] text-slate-600">Sim: ${l.Sim1}, ${l.Sim2}, ${l.Sim3}, ${l.Sim4} | Tulis: ${l.TulisAkhir} ${l.BacaAkhir!==''?'| Baca: '+l.BacaAkhir:''}</p></div>
             <span class="font-bold px-2.5 py-1 rounded-full ${l.RataTotal>=60?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-700'}">${l.RataTotal}</span>
+            ${STATE.isAdmin ? `<button onclick="editPasca('${l.ID_Log}')" class="text-teal-700 font-semibold">Edit</button><button onclick="hapusPasca('${l.ID_Log}')" class="text-rose-600 font-semibold">Hapus</button>` : ''}
           </div>`).join('') : `<div class="card p-5 text-center text-xs text-slate-400">Belum ada arsip nilai Pasca.</div>`;
         box.innerHTML = html;
       }
@@ -474,6 +570,10 @@
       const l = STATE.data.amtsilatiLog.find(x => x.ID_Log === idLog);
       if (!l) return;
       document.getElementById('editLogId').value = l.ID_Log;
+      const pra = l.Tahap === 'Pra Praktek';
+      editPraBox.classList.toggle('hide', !pra);
+      ['editNilaiBox','editNgajar'].forEach(i => document.getElementById(i).classList.toggle('hide', pra));
+      editPra.checked = l.StatusNaik === 'NAIK';
       document.getElementById('editTulis').value = l.TesTulis || '';
       document.getElementById('editLisan').value = l.TesLisan || '';
       document.getElementById('editNgajar').value = l.TesMengajar || 'A';
@@ -483,28 +583,17 @@
     }
 
     async function submitEditLog() {
-      const r = await postApi({
-        action: 'editAmtsilatiLog',
-        data: {
-          ID_Log: document.getElementById('editLogId').value,
-          tesTulis: document.getElementById('editTulis').value,
-          tesLisan: document.getElementById('editLisan').value,
-          tesMengajar: document.getElementById('editNgajar').value,
-          ustadzAsal: document.getElementById('editUstadzAsal').value,
-          ustadzTujuan: document.getElementById('editUstadzTujuan').value
-        }
-      });
-      closeModal('editLogModal');
-      alert(r.naik ? 'Perubahan tersimpan (Status: NAIK).' : 'Perubahan tersimpan (Status: TETAP / rollback jika sempat naik).');
-      loadAll();
+      const r = await kirim({ action: 'editAmtsilatiLog', data: { ID_Log: editLogId.value, lulusPra: editPra.checked, tesTulis: editTulis.value, tesLisan: editLisan.value,
+        tesMengajar: editNgajar.value, ustadzAsal: editUstadzAsal.value, ustadzTujuan: editUstadzTujuan.value } });
+      if (r) { closeModal('editLogModal'); alert(r.naik ? 'Tersimpan: NAIK.' : 'Tersimpan: TETAP. Jilid santri dikembalikan jika sempat naik.'); }
     }
 
     async function deleteSelectedLogs() {
       if (!STATE.selectedLogIds.size) return alert('Pilih hasil inputan dulu.');
-      if (!confirm(`Hapus ${STATE.selectedLogIds.size} inputan terpilih? Posisi santri yang sempat naik akan di-rollback.`)) return;
-      await postApi({ action: 'deleteAmtsilatiLogBulk', ids: Array.from(STATE.selectedLogIds) });
+      if (!confirm(`Hapus ${STATE.selectedLogIds.size} inputan? Jilid santri yang sempat naik akan dikembalikan.`)) return;
+      const ids = [...STATE.selectedLogIds];
       STATE.selectedLogIds.clear();
-      loadAll();
+      await kirim({ action: 'deleteAmtsilatiLogBulk', ids });
     }
 
     function renderRanking() {
@@ -578,57 +667,55 @@
       } else alert('PIN salah!');
     }
 
-    function openAddSantriModal() { document.getElementById('santriModal').classList.remove('hide'); }
-    async function submitAddSantri() {
-      await postApi({ action:'saveSantri', data:{ Nama:mNama.value, NIS:mNIS.value, TahunAngkatan:mAngkatan.value, Jenjang:mJenjang.value, SubJenjang:mSubJenjang.value } });
-      closeModal('santriModal'); loadAll();
-    }
     async function deleteSelectedSantri() {
       if (!STATE.selectedIds.size) return alert('Pilih santri dulu.');
       if (!confirm(`Hapus ${STATE.selectedIds.size} santri terpilih?`)) return;
-      await postApi({ action:'deleteSantriBulk', ids: Array.from(STATE.selectedIds) });
-      STATE.selectedIds.clear(); loadAll();
+      await kirim({ action:'deleteSantriBulk', ids: Array.from(STATE.selectedIds) });
+      STATE.selectedIds.clear(); selectedCount.textContent = 0; renderSantriList();
     }
     async function submitAddUstadz() {
       if (!uNama.value.trim()) return alert('Isi nama ustadz.');
-      await postApi({ action:'saveUstadz', data:{ Nama:uNama.value, Mengajar:uMengajar.value, NoWA:uWA.value } });
-      uNama.value = ''; uMengajar.value = ''; uWA.value = '';
-      loadAll();
+      if (await kirim({ action:'saveUstadz', data:{ ID_Ustadz: STATE.editUstadzId, Nama:uNama.value, Mengajar:uMengajar.value, NoWA:uWA.value } })) {
+        uNama.value = ''; uMengajar.value = ''; uWA.value = ''; STATE.editUstadzId = '';
+        alert('Data ustadz tersimpan.');
+      }
     }
     async function deleteUstadz(id) {
       if (!confirm('Hapus data ustadz ini?')) return;
-      await postApi({ action:'deleteUstadz', id });
-      loadAll();
+      await kirim({ action:'deleteUstadz', id });
+     
     }
     async function submitAmtsilatiUjian(id) {
-      const r = await postApi({ action:'inputAmtsilatiUjian', data:{ idSantri:id, tesTulis:inTulis.value, tesLisan:inLisan.value, tesMengajar:inNgajar.value, ustadzAsal:inUstadzAsal.value, ustadzTujuan:inUstadzTujuan.value } });
-      alert(r.naik ? `Lulus! Otomatis naik ke ${r.nextTahap}` : 'Nilai di bawah 91, tetap di jilid ini.'); loadAll();
+      const r = await kirim({ action:'inputAmtsilatiUjian', data:{ idSantri:id, tesTulis:inTulis.value, tesLisan:inLisan.value, tesMengajar:inNgajar.value, ustadzAsal:inUstadzAsal.value, ustadzTujuan:inUstadzTujuan.value } });
+      if (r) alert(r.naik ? `Lulus! Otomatis naik ke ${r.nextTahap}` : 'Nilai di bawah 91, tetap di jilid ini.');
     }
     async function submitPraPraktek(id) {
-      const r = await postApi({ action:'savePraPraktekChecklist', data:{ idSantri:id, tahqiqQoidah:ckQ.checked, tahqiqTatimah:ckT.checked, tahqiqSorfiyah:ckS.checked } });
-      alert(r.naik ? 'Semua tahqiq terpenuhi! Naik ke Kelas Praktek.' : 'Checklist tersimpan.'); loadAll();
+      const r = await kirim({ action:'savePraPraktekChecklist', data:{ idSantri:id, tahqiqQoidah:ckQ.checked, tahqiqTatimah:ckT.checked, tahqiqSorfiyah:ckS.checked } });
+      if (r) alert(r.naik ? 'Semua tahqiq terpenuhi! Naik ke Kelas Praktek.' : 'Checklist tersimpan.');
     }
     async function submitPraktek(id) {
-      const r = await postApi({ action:'savePraktekNilai', data:{ idSantri:id, tj1:tj1.value, tj2:tj2.value, tj3:tj3.value, tj4:tj4.value, tj5:tj5.value, lq:lq.value, lt:lt.value, ls:ls.value, tesMakna:pkMakna.value, tesMengajar:pkNgajar.value, bacaPesantren:pkBP.value, bacaKorwil:pkBK.value } });
-      alert(r.lulus ? `LULUS! Rata-rata ${r.rataTotal}. Otomatis pindah ke Pasca THOHAROH.` : `Belum memenuhi acuan. Rata-rata ${r.rataTotal}.`); loadAll();
+      const r = await kirim({ action:'savePraktekNilai', data:{ idSantri:id, tj1:tj1.value, tj2:tj2.value, tj3:tj3.value, tj4:tj4.value, tj5:tj5.value, lq:lq.value, lt:lt.value, ls:ls.value, tesMakna:pkMakna.value, tesMengajar:pkNgajar.value, bacaPesantren:pkBP.value, bacaKorwil:pkBK.value } });
+      if (r) alert(r.lulus ? `LULUS! Rata-rata ${r.rataTotal}. Otomatis pindah ke Pasca THOHAROH.` : `Belum memenuhi acuan. Rata-rata ${r.rataTotal}.`);
     }
     async function submitPasca(id, kelas) {
-      await postApi({ action:'savePascaNilai', data:{ idSantri:id, kelas, sim1:ps1.value, sim2:ps2.value, sim3:ps3.value, sim4:ps4.value, bacaAkhir:document.getElementById('pBaca')?.value||0, tulisAkhir:pTulis.value } });
-      alert('Nilai semester tersimpan.'); loadAll();
+      const r = await kirim({ action:'savePascaNilai', data:{ idSantri:id, kelas, sim1:ps1.value, sim2:ps2.value, sim3:ps3.value, sim4:ps4.value, bacaAkhir:document.getElementById('pBaca')?.value||0, tulisAkhir:pTulis.value } });
+      if (r) alert('Nilai semester tersimpan.');
     }
     async function submitNaikPasca(id) {
       if (!confirm('Naikkan santri ini ke kelas berikutnya?')) return;
-      const r = await postApi({ action:'naikKelasPasca', idSantri:id, statusNaik:'NAIK' });
-      alert('Posisi sekarang: ' + r.nextClass); loadAll();
+      const r = await kirim({ action:'naikKelasPasca', idSantri:id, statusNaik:'NAIK' });
+      if (r) alert('Posisi sekarang: ' + r.nextClass);
     }
     async function submitAddAlfa(id) {
-      await postApi({ action:'addAlfa', data:{ idSantri:id, jumlah:afJml.value, keterangan:afKet.value } });
-      loadAll();
+      await kirim({ action:'addAlfa', data:{ idSantri:id, jumlah:afJml.value, keterangan:afKet.value } });
+     
     }
     async function openConfigModal() {
       const p = prompt('Ubah Periode Aktif:', STATE.data.periodeAktif);
-      if (p) { await postApi({ action:'updateConfig', data:{ PERIODE_AKTIF: p.trim() } }); loadAll(); }
+      if (p) { await kirim({ action:'updateConfig', data:{ PERIODE_AKTIF: p.trim() } }); }
     }
+
+   
 
     loadAll();
   </script>
